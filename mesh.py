@@ -146,39 +146,80 @@ def meshtest(nodes, xnod, ynod):
     return nodesn
 
 
-def plotmesh(xnod, ynod, nodes):
-    """
-    Plot an unstructured 2D quadrilateral mesh.
-
-    Parameters
-    ----------
-    xnod, ynod : (nno,) ndarray
-        Node coordinates
-    nodes : (nele, 4) ndarray of int
-        Element connectivity (0-based)
-    """
-
-    # Flatten connectivity
+def plotmesh(xnod, ynod, nodes, fig=None, title="Quadrilateral FEM Mesh"):
     nn = nodes.ravel()
-
-    # Coordinates corresponding to nodes
     xx = xnod[nn]
     yy = ynod[nn]
-
-    # Reshape back to element-wise arrays
     xplot = xx.reshape(nodes.shape)
     yplot = yy.reshape(nodes.shape)
 
-    plt.clf()
-    plt.gca().set_aspect('equal', adjustable='box')
+    # Create new figure only if not given
+    if fig is None:
+        fig, ax = plt.subplots()
+    else:
+        ax = fig.add_subplot(111)
+    
+    ax.set_aspect('equal', adjustable='box')
 
-    # Matplotlib fill: each row is one polygon
-    plt.fill(xplot.T, yplot.T, facecolor='white', edgecolor='black')
+    for i in range(xplot.shape[0]):
+        ax.fill(xplot[i, :], yplot[i, :], facecolor='white', edgecolor='black')
 
-    plt.xlabel("x")
-    plt.ylabel("y")
-    plt.title("Quadrilateral FEM Mesh")
+    ax.set_xlabel("x")
+    ax.set_ylabel("y")
+    ax.set_title(title)
+    return fig, ax
+
+
+from matplotlib.tri import Triangulation
+import matplotlib.pyplot as plt
+import numpy as np
+
+def plot_solution_3D(U, xnodes, ynodes, nodes, title="FEM Solution 3D"):
+    """
+    3D surface plot for unstructured quadrilateral FEM meshes.
+    Note: Matplotlib's surf plot doesnt support unstructured quads directly,
+    so we convert each quad into two triangles for plotting. 
+    And use Matplotlib's plot_trisurf.
+    Parameters:
+    -----------
+    U : ndarray
+        Solution at nodes (1D array, length = number of nodes)
+    xnodes, ynodes : ndarray
+        Coordinates of nodes (1D arrays)
+    nodes : ndarray of shape (num_elements, 4)
+        Node connectivity for each quadrilateral element
+        Each row: [n0, n1, n2, n3] with node indices
+    title : str
+        Plot title
+    """
+    # Ensure nodes is integer type
+    nodes = np.array(nodes, dtype=int)
+
+    # Convert quads to triangles for plotting
+    # Each quad becomes 2 triangles
+    num_quads = nodes.shape[0]
+    tris = np.zeros((2*num_quads, 3), dtype=int)
+    tris[0::2, :] = nodes[:, [0, 1, 2]]  # first triangle
+    tris[1::2, :] = nodes[:, [0, 2, 3]]  # second triangle
+
+    # Create triangulation
+    triang = Triangulation(xnodes, ynodes, triangles=tris)
+
+    # Plot
+    fig = plt.figure(figsize=(8,6))
+    ax = fig.add_subplot(111, projection='3d')
+    surf = ax.plot_trisurf(triang, U, cmap='viridis', edgecolor='k', linewidth=0.2, antialiased=True)
+
+    # Colorbar
+    fig.colorbar(surf, ax=ax, shrink=0.5, aspect=5)
+
+    ax.set_xlabel('X')
+    ax.set_ylabel('Y')
+    ax.set_zlabel('U')
+    ax.set_title(title)
+    ax.view_init(elev=25, azim=135)
     plt.show()
+
 
 
 def refine_quad_mesh(nodes, bnode, xnod, ynod):
